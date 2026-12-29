@@ -1,0 +1,37 @@
+name: ids-lab
+
+services:
+  victim:
+    image: python:3.14-slim
+    command: python -m http.server 80 --directory /srv
+    user: "1000:1000"
+    cap_drop: [ALL]
+    init: true
+    networks: [lab]
+
+  attacker:
+    build: { context: .., dockerfile: lab/Dockerfile }
+    image: ids-lab
+    command: sleep infinity
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+    init: true
+    volumes: ["./attacks:/app/attacks:ro"]
+    networks: [lab]
+
+  sensor:
+    image: ids-lab
+    command: python -u -m ids run --iface eth0 --db /data/ids.db
+    # Shares the victim's network connection, so it sees all the victim's traffic.
+    network_mode: service:victim
+    depends_on: [victim, attacker]
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+    read_only: true
+    tmpfs: ["/data:uid=1000,mode=0700"] # alerts live here, in memory, until the sensor stops
+    stop_signal: SIGINT
+    volumes: ["../ids:/app/ids:ro"]
+
+networks:
+  lab:
+    internal: true # no route to the internet or your Wi-Fi

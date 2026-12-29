@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000" role="img">
+<title>IDS step 1: what each file does and how they connect</title>
+<desc>The lab starts __main__.py, which gets packets from capture.py, sends each one to parse.py and prints the Event. Tests call main and parse.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+<style>
+text{font-family:"Segoe UI",sans-serif;fill:#222;font-size:13px}
+.h{font-size:20px;font-weight:600}.f{font-weight:600;font-size:15px}.s{font-size:12px;fill:#444}
+.k{font-size:12px;font-weight:600}.m{text-anchor:middle}.e{text-anchor:end}
+rect{stroke-width:1.2}.lab{fill:#FAECE7;stroke:#993C1D}.cap{fill:#E6F1FB;stroke:#185FA5}.par{fill:#EEEDFE;stroke:#534AB7}
+.tst{fill:#EAF3DE;stroke:#3B6D11}.n{fill:#F3F3F3;stroke:#5E5E5E}.w{fill:#fff}
+.b{fill:none;stroke:#999;stroke-dasharray:5 4}.l{fill:none;stroke:#555;stroke-width:1.5;marker-end:url(#a)}.d{stroke-dasharray:5 4}
+</style>
+<rect width="800" height="1000" fill="#fff"/>
+<text class="h" x="30" y="36">IDS step 1: what each file does and how they connect</text>
+<text class="s" x="30" y="58">Step 1 = lab + capture + parse + replay. Follow arrows 1 to 5 for one packet's journey.</text>
+
+<rect class="b" x="30" y="78" width="740" height="150" rx="8"/><text class="k" x="50" y="102">STEP 1: LAB (safe practice network in Docker)</text>
+<rect class="lab" x="50" y="118" width="210" height="92" rx="6"/><text class="f m" x="155" y="142">lab/compose.yaml</text><text class="s m" x="155" y="164">Starts attacker, victim, sensor</text><text class="s m" x="155" y="182">on a network with no internet</text>
+<rect class="lab" x="330" y="118" width="190" height="92" rx="6"/><text class="f m" x="425" y="142">lab/Dockerfile</text><text class="s m" x="425" y="164">Builds the attacker and</text><text class="s m" x="425" y="182">sensor image, not root</text>
+<rect class="n" x="590" y="118" width="160" height="92" rx="6"/><text class="f m" x="670" y="142">requirements.txt</text><text class="s m" x="670" y="164">Libraries needed:</text><text class="s m" x="670" y="182">scapy, pytest</text>
+<path class="l" d="M260 164H328"/><text class="s m" x="294" y="156">builds</text>
+<path class="l" d="M520 164H588"/><text class="s m" x="554" y="156">installs</text>
+
+<path class="l" d="M155 210V340H228"/><text class="s e" x="146" y="268">sensor runs</text><text class="s e" x="146" y="285">ids run</text>
+<rect class="n" x="230" y="290" width="340" height="100" rx="6"/><text class="f m" x="400" y="316">ids/__main__.py</text><text class="s m" x="400" y="338">The manager: reads your command (run or replay),</text><text class="s m" x="400" y="355">passes packets along, counts them,</text><text class="s m" x="400" y="372">survives broken ones</text>
+<rect class="n" x="640" y="305" width="120" height="70" rx="6"/><text class="f m" x="700" y="335">Terminal</text><text class="s m" x="700" y="355">events + totals</text>
+<path class="l" d="M570 340H638"/><text class="s m" x="603" y="332">5 prints</text>
+
+<path class="l" d="M270 390V468"/><text class="s e" x="262" y="433">1 asks for packets</text>
+<path class="l" d="M320 470V392"/><text class="s" x="327" y="433">2 packet</text>
+<path class="l" d="M480 390V468"/><text class="s" x="487" y="433">3 packet</text>
+<path class="l" d="M555 470V392"/><text class="s" x="562" y="433">4 Event</text>
+
+<rect class="cap" x="50" y="470" width="310" height="150" rx="6"/><text class="f m" x="205" y="494">ids/capture.py</text><text class="s m" x="205" y="512">Gets the packets</text>
+<rect class="cap w" x="65" y="526" width="135" height="78" rx="4"/><text class="k m" x="132" y="546">STEP 1: CAPTURE</text><text class="m" x="132" y="568">live()</text><text class="s m" x="132" y="588">listens right now</text>
+<rect class="cap w" x="210" y="526" width="135" height="78" rx="4"/><text class="k m" x="277" y="546">STEP 1: REPLAY</text><text class="m" x="277" y="568">replay()</text><text class="s m" x="277" y="588">reads a saved file</text>
+
+<rect class="par" x="440" y="470" width="310" height="150" rx="6"/><text class="f m" x="595" y="494">ids/parse.py</text><text class="s m" x="595" y="512">Turns raw packets into simple facts</text>
+<rect class="par w" x="455" y="526" width="120" height="78" rx="4"/><text class="k m" x="515" y="546">STEP 1: PARSE</text><text class="m" x="515" y="568">parse()</text><text class="s m" x="515" y="588">rejects broken</text>
+<rect class="par w" x="615" y="526" width="120" height="78" rx="4"/><text class="k m" x="675" y="546">RESULT</text><text class="m" x="675" y="568">Event</text><text class="s m" x="675" y="588">who, where, when</text>
+<path class="l" d="M575 565H613"/>
+
+<rect class="n" x="65" y="690" width="135" height="64" rx="6"/><text class="f m" x="132" y="717">Live network</text><text class="s m" x="132" y="737">Wi-Fi or lab</text>
+<rect class="n" x="210" y="690" width="135" height="64" rx="6"/><text class="f m" x="277" y="717">Saved .pcap</text><text class="s m" x="277" y="737">recorded packets</text>
+<path class="l" d="M132 690V606"/><path class="l" d="M277 690V606"/>
+
+<rect class="tst" x="440" y="690" width="310" height="90" rx="6"/><text class="f m" x="595" y="714">tests/test_step1.py</text><text class="s m" x="595" y="736">13 checks: normal, broken and random packets,</text><text class="s m" x="595" y="754">replay, bad files. Calls main() and parse()</text>
+<path class="l d" d="M595 690V622"/><text class="s" x="603" y="660">tests parse()</text>
+<path class="l d" d="M440 735H400V392"/><text class="s e" x="393" y="660">tests main()</text>
+
+<rect class="b" x="30" y="812" width="740" height="110" rx="8"/><text class="k" x="50" y="835">GUIDES AND SAFETY (no code runs from these)</text>
+<rect class="n" x="50" y="848" width="220" height="60" rx="6"/><text class="f m" x="160" y="872">docs/design.md</text><text class="s m" x="160" y="892">Full plan, all 8 steps</text>
+<rect class="n" x="290" y="848" width="220" height="60" rx="6"/><text class="f m" x="400" y="872">CLAUDE.md</text><text class="s m" x="400" y="892">Commands, decisions, security</text>
+<rect class="n" x="530" y="848" width="220" height="60" rx="6"/><text class="f m" x="640" y="872">.gitignore</text><text class="s m" x="640" y="892">Keeps captures, secrets out of Git</text>
+<text class="s" x="30" y="950">Solid arrow = used when the program runs. Dashed arrow = used only when testing.</text>
+<text class="s" x="30" y="970">Made by tools, not by us: .venv/ (installed libraries), .pytest_cache/, .graph-indexer/ (code search index).</text>
+</svg>
