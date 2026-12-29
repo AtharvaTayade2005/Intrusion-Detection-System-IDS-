@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1190" viewBox="0 0 800 1190" role="img">
+<title>IDS step 2: how a packet becomes an alert</title>
+<desc>capture.py passes packets to parse.py, which makes an Event. portscan.py counts new connection attempts and returns PORT_SCAN or HOST_SWEEP alerts. Dropped packets give a SENSOR_OVERLOAD alert. alerts.py merges repeats, prints new alerts, then saves them through store.py in ids.db.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+<style>
+text{font-family:"Segoe UI",sans-serif;fill:#222;font-size:13px}
+.h{font-size:20px;font-weight:600}.f{font-weight:600;font-size:15px}.s{font-size:12px;fill:#444}
+.k{font-size:12px;font-weight:600}.m{text-anchor:middle}.e{text-anchor:end}
+rect{stroke-width:1.2}.cap{fill:#E6F1FB;stroke:#185FA5}.par{fill:#EEEDFE;stroke:#534AB7}
+.rul{fill:#FDF1DC;stroke:#8A5A00}.alr{fill:#FBE9EA;stroke:#A32D35}.sto{fill:#E3F4F1;stroke:#0F6E60}
+.n{fill:#F3F3F3;stroke:#5E5E5E}.w{fill:#fff}
+.l{fill:none;stroke:#555;stroke-width:1.5;marker-end:url(#a)}.r{fill:#A32D35}
+</style>
+<rect width="800" height="1190" fill="#fff"/>
+<text class="h" x="30" y="36">IDS step 2: how a packet becomes an alert</text>
+<text class="s" x="30" y="58">Left path: the port scan rule. Right path: the sensor reports that it missed packets.</text>
+
+<rect class="n" x="120" y="78" width="280" height="52" rx="6"/><text class="f m" x="260" y="100">Packets</text><text class="s m" x="260" y="119">live network, or a saved .pcap file</text>
+<path class="l" d="M260 130V158"/>
+
+<rect class="cap" x="50" y="160" width="700" height="112" rx="6"/><text class="f" x="70" y="184">ids/capture.py</text>
+<rect class="cap w" x="70" y="200" width="380" height="56" rx="4"/><text class="m" x="260" y="223">live() or replay()</text><text class="s m" x="260" y="242">hands over one packet at a time</text>
+<rect class="cap w" x="500" y="200" width="230" height="56" rx="4"/><text class="k m" x="615" y="223">NEW: drop check, every second</text><text class="s m" x="615" y="242">live only: were packets missed?</text>
+<path class="l" d="M260 256V310"/><text class="s" x="270" y="296">packet</text>
+
+<rect class="par" x="120" y="312" width="280" height="54" rx="6"/><text class="f m" x="260" y="335">ids/parse.py</text><text class="s m" x="260" y="354">turns the packet into an Event</text>
+<path class="l" d="M260 366V408"/><text class="s" x="270" y="396">Event (who, where, when)</text>
+
+<rect class="rul" x="50" y="410" width="420" height="246" rx="6"/><text class="f" x="70" y="434">ids/rules/portscan.py</text><text class="k e" x="450" y="434">NEW</text>
+<rect class="rul w" x="70" y="448" width="380" height="54" rx="4"/><text class="m" x="260" y="471">Is it a new connection attempt?</text><text class="s m" x="260" y="490">TCP with SYN but no ACK, a "knock on a door"</text>
+<path class="l" d="M160 502V546"/><text class="s" x="168" y="528">yes</text>
+<path class="l" d="M360 502V546"/><text class="s" x="368" y="528">yes</text>
+<rect class="rul w" x="70" y="548" width="180" height="92" rx="4"/><text class="k m" x="160" y="570">One source, one target</text><text class="m" x="160" y="593">20 different ports</text><text class="m" x="160" y="611">within 10 seconds?</text>
+<rect class="rul w" x="270" y="548" width="180" height="92" rx="4"/><text class="k m" x="360" y="570">One source, one port</text><text class="m" x="360" y="593">20 different targets</text><text class="m" x="360" y="611">within 10 seconds?</text>
+
+<rect class="n" x="530" y="500" width="100" height="70" rx="6"/><text class="f m" x="580" y="531">No alert</text><text class="s m" x="580" y="551">wait for next</text>
+<path class="l" d="M450 475H580V498"/><text class="s m" x="500" y="468">no</text>
+<path class="l" d="M450 594H580V572"/><text class="s" x="478" y="611">not yet</text><text class="s" x="478" y="628">(either check)</text>
+
+<path class="l" d="M160 640V708"/><text class="k r" x="170" y="690">PORT_SCAN</text>
+<path class="l" d="M360 640V708"/><text class="k r" x="370" y="690">HOST_SWEEP</text>
+<path class="l" d="M690 256V708"/><text class="k r e" x="680" y="690">SENSOR_OVERLOAD</text><text class="s e" x="680" y="300">yes, packets were missed</text>
+
+<rect class="alr" x="50" y="710" width="700" height="210" rx="6"/><text class="f" x="70" y="734">ids/alerts.py</text><text class="k e" x="730" y="734">NEW</text>
+<rect class="alr w" x="70" y="748" width="660" height="52" rx="4"/><text class="m" x="400" y="770">Alerts.add(): same type, source and target as an alert</text><text class="m" x="400" y="788">that started less than 60 seconds ago?</text>
+<path class="l" d="M210 800V838"/><text class="s" x="220" y="824">no, it is new</text>
+<path class="l" d="M590 800V838"/><text class="s" x="600" y="824">yes, a repeat</text>
+<rect class="alr w" x="70" y="840" width="280" height="64" rx="4"/><text class="k m" x="210" y="863">Print it first, then save it</text><text class="s m" x="210" y="884">so a full disk cannot hide an alert</text>
+<rect class="alr w" x="450" y="840" width="280" height="64" rx="4"/><text class="k m" x="590" y="863">Do not print, only count</text><text class="s m" x="590" y="884">shown later as "repeated x10"</text>
+
+<path class="l" d="M130 904V978"/><text class="s e" x="122" y="952">1 prints</text>
+<path class="l" d="M290 904V950H450V978"/><text class="s m" x="368" y="942">2 saves a new row</text>
+<path class="l" d="M590 904V978"/><text class="s" x="600" y="952">adds 1 to the count</text>
+
+<rect class="n" x="50" y="980" width="210" height="110" rx="6"/><text class="f m" x="155" y="1030">Terminal</text><text class="s m" x="155" y="1050">what you see</text>
+<rect class="sto" x="400" y="980" width="350" height="110" rx="6"/><text class="f" x="420" y="1004">ids/store.py</text><text class="k e" x="730" y="1004">NEW</text>
+<rect class="sto w" x="420" y="1018" width="310" height="56" rx="4"/><text class="m" x="575" y="1041">SQLite file: ids.db</text><text class="s m" x="575" y="1060">older than 30 days: deleted at next start</text>
+<path class="l" d="M400 1046H262"/><text class="s m" x="331" y="1038">ids alerts</text><text class="s m" x="331" y="1064">lists old alerts</text>
+
+<text class="s" x="30" y="1124">ids/__main__.py is not drawn: it connects the parts, and skips a broken packet or a faulty rule instead of stopping.</text>
+<text class="s" x="30" y="1144">Replay saves nothing to disk unless you add --db.</text>
+<text class="s" x="30" y="1164">Not caught yet: slow scans, scans shared between many machines, and UDP, FIN, NULL or Xmas scans.</text>
+</svg>
