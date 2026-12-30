@@ -1,0 +1,5 @@
+# Copy to config.toml, which stays out of Git, and fill in your own router.
+# Find both on a network you trust:  Get-NetRoute 0.0.0.0/0   then   arp -a
+[gateway]
+ip = "192.0.2.1"
+mac = "02:00:00:00:00:01"

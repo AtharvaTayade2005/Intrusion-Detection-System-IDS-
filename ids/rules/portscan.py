@@ -20,13 +20,13 @@ class PortScan:
             return []
         src, dst, port, now = event.src, event.dst, event.dst_port, event.time
         alerts = []
-        if ports := _limit_reached(self.ports, (src, dst), port, now):
+        if ports := limit_reached(self.ports, (src, dst), port, now):
             alerts.append(Alert(
                 now, "HIGH", "PORT_SCAN", src, dst,
                 f"{len(ports)} different ports tried within {WINDOW} s",
                 f"SYN only, ports {', '.join(map(str, ports))}",
             ))
-        if hosts := _limit_reached(self.hosts, (src, port), dst, now):
+        if hosts := limit_reached(self.hosts, (src, port), dst, now):
             alerts.append(Alert(
                 now, "HIGH", "HOST_SWEEP", src, f"*:{port}",
                 f"port {port} tried on {len(hosts)} different hosts within {WINDOW} s",
@@ -35,18 +35,18 @@ class PortScan:
         return alerts
 
 
-def _limit_reached(table, key, value, now) -> list:
-    """Note the value. Return all recent values once there are LIMIT, then start again."""
+def limit_reached(table, key, value, now, limit=LIMIT, window=WINDOW) -> list:
+    """Note the value. Return all recent values once there are `limit`, then start again."""
     seen = table.setdefault(key, {})
     table.move_to_end(key)
     seen[value] = now
     if len(table) > MAX_TRACKED:
         table.popitem(last=False)  # the source that has been quiet longest
-    if len(seen) < LIMIT:
+    if len(seen) < limit:
         return []
-    for old in [v for v, tried in seen.items() if tried <= now - WINDOW]:
+    for old in [v for v, tried in seen.items() if tried <= now - window]:
         del seen[old]
-    if len(seen) < LIMIT:
+    if len(seen) < limit:
         return []
     del table[key]
     return list(seen)

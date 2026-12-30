@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1050" viewBox="0 0 800 1050" role="img">
+<title>IDS step 3: how ARP spoofing works and how it is caught</title>
+<desc>The attacker tells the victim it is the router, so traffic passes through the attacker. The sensor hears the false claim. arp_spoof.py compares the sender's MAC with the owner of the IP, and counts how many IPs one MAC claims. The alert is CRITICAL if it concerns the router, otherwise HIGH.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#A32D35"/></marker></defs>
+<style>
+text{font-family:"Segoe UI",sans-serif;fill:#222;font-size:13px}
+.h{font-size:20px;font-weight:600}.f{font-weight:600;font-size:15px}.s{font-size:12px;fill:#444}
+.k{font-size:12px;font-weight:600}.m{text-anchor:middle}.e{text-anchor:end}
+rect{stroke-width:1.2}.par{fill:#EEEDFE;stroke:#534AB7}.rul{fill:#FDF1DC;stroke:#8A5A00}
+.alr{fill:#FBE9EA;stroke:#A32D35}.n{fill:#F3F3F3;stroke:#5E5E5E}.w{fill:#fff}
+.b{fill:none;stroke:#999;stroke-dasharray:5 4}.l{fill:none;stroke:#555;stroke-width:1.5;marker-end:url(#a)}
+.x{fill:none;stroke:#A32D35;stroke-width:1.5;marker-end:url(#b)}.d{stroke-dasharray:5 4}.r{fill:#A32D35}
+</style>
+<rect width="800" height="1050" fill="#fff"/>
+<text class="h" x="30" y="36">IDS step 3: how ARP spoofing works and how it is caught</text>
+<text class="s" x="30" y="58">Top: the attack, following red arrows 1 to 3. Below: how the new rule notices message 1.</text>
+
+<rect class="b" x="30" y="78" width="740" height="230" rx="8"/><text class="k" x="50" y="102">THE ATTACK (local network only)</text>
+<rect class="n" x="50" y="118" width="180" height="66" rx="6"/><text class="f m" x="140" y="146">Victim</text><text class="s m" x="140" y="166">believes any ARP answer</text>
+<rect class="n" x="570" y="118" width="180" height="66" rx="6"/><text class="f m" x="660" y="146">Router</text><text class="s m" x="660" y="166">the real owner of its IP</text>
+<rect class="alr" x="310" y="228" width="180" height="62" rx="6"/><text class="f m" x="400" y="254">Attacker</text><text class="s m" x="400" y="274">now in the middle</text>
+<path class="l d" d="M230 136H568"/><text class="s m" x="400" y="128">before: traffic goes straight to the router</text>
+<path class="x" d="M310 262H110V186"/><text class="k r m" x="208" y="254">1 "I am the router"</text><text class="s m" x="208" y="280">false ARP message</text>
+<path class="x" d="M230 168H400V226"/><text class="k r" x="410" y="204">2 traffic goes to the attacker</text>
+<path class="x" d="M490 262H690V186"/><text class="k r m" x="590" y="254">3 passes it on</text><text class="s m" x="590" y="280">after reading or changing it</text>
+
+<path class="l" d="M210 290V338"/><text class="s" x="220" y="326">the sensor also hears message 1</text>
+<rect class="par" x="50" y="340" width="510" height="54" rx="6"/><text class="f m" x="305" y="363">ids/capture.py and ids/parse.py</text><text class="s m" x="305" y="382">not changed: turn the packet into an Event</text>
+<path class="l" d="M305 394V438"/><text class="s" x="315" y="420">Event: which MAC claims which IP, and when</text>
+
+<rect class="rul" x="50" y="440" width="510" height="420" rx="6"/><text class="f" x="70" y="464">ids/rules/arp_spoof.py</text><text class="k e" x="540" y="464">NEW</text>
+<rect class="rul w" x="70" y="478" width="470" height="50" rx="4"/><text class="m" x="305" y="499">Is it ARP, and does it claim an address?</text><text class="s m" x="305" y="517">requests and replies both count; 0.0.0.0 claims nothing</text>
+<path class="l" d="M175 528V572"/><text class="s" x="183" y="554">yes</text>
+<path class="l" d="M420 528V572"/><text class="s" x="428" y="554">yes</text>
+<rect class="rul w" x="70" y="574" width="210" height="122" rx="4"/><text class="k m" x="175" y="598">One MAC, many IPs?</text><text class="m" x="175" y="624">3 different IPs claimed</text><text class="m" x="175" y="642">within 60 seconds?</text><text class="s m" x="175" y="672">same counter as the port scan</text>
+<rect class="rul w" x="300" y="574" width="240" height="122" rx="4"/><text class="k m" x="420" y="598">One IP, a different MAC?</text><text class="m" x="420" y="624">Is the sender not the owner?</text><text class="s m" x="420" y="648">Router: owner is set in config.toml</text><text class="s m" x="420" y="665">Others: the first MAC seen, until it</text><text class="s m" x="420" y="682">has been silent for 10 minutes</text>
+<path class="l" d="M175 696V776"/><text class="k r" x="185" y="740">ARP_MANY_IPS</text>
+<path class="l" d="M420 696V776"/><text class="k r" x="430" y="740">ARP_SPOOF</text>
+<rect class="rul w" x="70" y="778" width="470" height="66" rx="4"/><text class="m" x="305" y="800">Is it the router's IP, claimed by another MAC?</text><text class="k m" x="225" y="828">yes: <tspan class="r">CRITICAL</tspan></text><text class="k m" x="385" y="828">no: <tspan class="r">HIGH</tspan></text>
+
+<rect class="n" x="620" y="472" width="130" height="62" rx="6"/><text class="f m" x="685" y="499">No alert</text><text class="s m" x="685" y="519">wait for next</text>
+<path class="l" d="M540 503H618"/><text class="s m" x="590" y="495">no</text>
+<path class="l" d="M540 594H685V536"/><text class="s" x="570" y="612">no (either check)</text>
+<rect class="rul" x="620" y="640" width="130" height="76" rx="6"/><text class="f m" x="685" y="664">config.toml</text><text class="s m" x="685" y="684">router IP and MAC</text><text class="k m" x="685" y="704">NEW</text>
+<path class="l" d="M620 678H542"/><text class="s m" x="590" y="670">trusted</text>
+<text class="s" x="575" y="738">You type it in, so no</text><text class="s" x="575" y="755">packet can change it. A typo</text><text class="s" x="575" y="772">stops the program (config.py).</text>
+
+<path class="l" d="M305 844V898"/><text class="s" x="315" y="885">Alert: attacker's MAC, stolen IP, reason</text>
+<rect class="alr" x="50" y="900" width="510" height="54" rx="6"/><text class="f m" x="305" y="923">ids/alerts.py and ids/store.py</text><text class="s m" x="305" y="942">not changed: merge repeats for 60 s, print, save in ids.db</text>
+
+<text class="s" x="30" y="984">Missed: an attack already running at start, if the router's MAC is not in config.toml.</text>
+<text class="s" x="30" y="1004">Missed: attacks between other devices that never reach the sensor, and an attacker who copies the router's MAC.</text>
+<text class="s" x="30" y="1024">False alarm: an IP reused by a new device, or one device that really has several IPs, such as some Wi-Fi extenders.</text>
+</svg>

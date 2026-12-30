@@ -8,14 +8,15 @@ Network intrusion detection system: signature rules plus anomaly detection, aler
 - Tests: `.\.venv\Scripts\python -m pytest -q`
 - Live: `.\.venv\Scripts\python -m ids run --iface "Wi-Fi" --seconds 15`
 - Saved capture: `.\.venv\Scripts\python -m ids replay file.pcap`
+- Router's address for ARP spoofing: copy `config.example.toml` to `config.toml` (not in Git)
 - Stored alerts: `.\.venv\Scripts\python -m ids alerts --last 24h` (add `-v` to `run` or `replay` to print every event)
-- Lab attacks: `docker compose -f lab/compose.yaml exec attacker python attacks/portscan.py` (or `flood.py`)
+- Lab attacks: `docker compose -f lab/compose.yaml exec attacker python attacks/portscan.py` (or `arp_spoof.py`, `flood.py`)
 - Lab: `docker compose -f lab/compose.yaml up -d --build`, then `logs -f sensor`, and `down` when finished
 
 ## Folder map
 
 - `ids/capture.py` live or pcap -> packets; `ids/parse.py` packet -> `Event`; `ids/__main__.py` commands
-- `ids/rules/` one file per attack; `ids/alerts.py` merge and print; `ids/store.py` SQLite
+- `ids/rules/` one file per attack; `ids/alerts.py` merge and print; `ids/store.py` SQLite; `ids/config.py` checks `config.toml`
 - `lab/` attacker, victim and sensor containers; `tests/` pytest
 
 ## Data flow
@@ -32,6 +33,8 @@ capture -> `parse()` -> `Event` -> each rule's `check()` -> `Alerts.add()` -> te
 | Lab attacks escape | Internal network, no internet route | `lab/compose.yaml` | Yes, by hand |
 | Flood blinds sensor | Drops checked every second, `SENSOR_OVERLOAD` alert; most packets are still missed | `ids/capture.py` | Yes, by hand |
 | Fake sources fill memory | 10,000 tracked, quietest removed | `ids/rules/portscan.py`, `ids/alerts.py` | Yes (rule) |
+| Fake ARP claims push the real router out of memory | Router MAC from `config.toml` cannot be changed by packets | `ids/rules/arp_spoof.py` | Yes |
+| Typo in config switches protection off | Any unknown or wrong setting stops the start | `ids/config.py` | Yes |
 | Alert flood | Repeats merged for 60 s | `ids/alerts.py` | Yes |
 | SQL injection into our database | Parameterised queries | `ids/store.py` | Yes |
 | Full disk or faulty rule stops sensor | Error caught, alert printed first | `ids/alerts.py`, `ids/__main__.py` | Yes |

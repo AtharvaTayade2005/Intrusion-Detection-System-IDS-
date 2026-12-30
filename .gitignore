@@ -9,3 +9,5 @@ __pycache__/
 .env
 # SQLite side files
 *.db-*
+# your own network details
+config.toml

@@ -6,12 +6,14 @@ import sqlite3
 import sys
 import time
 from collections import Counter
+from pathlib import Path
 
 from scapy.error import Scapy_Exception
 
-from ids import capture
+from ids import capture, config
 from ids.alerts import Alert, Alerts
 from ids.parse import parse
+from ids.rules.arp_spoof import ArpSpoof
 from ids.rules.portscan import PortScan
 from ids.store import Store
 
@@ -34,6 +36,7 @@ def arguments(argv):
     replay.add_argument("file")
     for command in (run, replay):
         command.add_argument("-v", "--verbose", action="store_true", help="also print every event")
+        command.add_argument("--config", help="settings file (default: config.toml, if it exists)")
     stored = commands.add_parser("alerts", help="list stored alerts")
     stored.add_argument("--last", type=duration, default="24h", help="30m, 24h, 7d (default: 24h)")
     for command, path in ((run, "ids.db"), (replay, ":memory:"), (stored, "ids.db")):
@@ -61,7 +64,12 @@ def main(argv=None) -> int:
 
 def watch(args, alerts):
     counts = Counter()
-    rules = [PortScan()]
+    path = args.config or ("config.toml" if Path("config.toml").exists() else None)
+    gateway_ip, gateway_mac = config.gateway(path) if path else (None, None)
+    if args.command == "run" and not gateway_mac:
+        print("note: no gateway MAC in config.toml, so ARP spoofing that is already running"
+              " will not be noticed", file=sys.stderr)
+    rules = [PortScan(), ArpSpoof(gateway_ip, gateway_mac)]
 
     def handle(packet):
         counts["packets"] += 1
