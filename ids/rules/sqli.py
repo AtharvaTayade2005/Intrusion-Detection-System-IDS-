@@ -16,7 +16,7 @@ WRAP = 2**32  # TCP sequence numbers start again at 0 here
 
 HEADERS_END = re.compile(rb"\r?\n\r?\n")
 CHUNKED = re.compile(rb"\ntransfer-encoding:[^\n]*chunked", re.I)
-LENGTH = re.compile(rb"\ncontent-length:[ \t]*0*(\d*)", re.I)
+LENGTH = re.compile(rb"\ncontent-length:[ \t]*0*(\d+)", re.I)
 FORM = re.compile(rb"\ncontent-type:[ \t]*application/x-www-form-urlencoded", re.I)
 
 ALERT_POINTS = 5
@@ -25,12 +25,13 @@ PATTERNS = {
     "always-true test": (5, r"(?:(?<![a-z_])(?:or|and)\b|\|\||&&) ?\(? ?"
                             r"(?:(\d{1,20}) ?= ?\1\b|(['\"])(\w{0,20})\2 ?= ?\2\3)"),
     "query cut off": (5, r"['\"] ?(?:--|#)[ -]*$"),
-    "delay": (5, r"\bsleep ?\( ?\d|\bbenchmark ?\( ?\d{1,20}(?:e\d{1,2})? ?,|\bpg_sleep ?\(|\bwaitfor delay\b"),
+    "delay": (5, r"\bsleep ?\( ?\d|\bpg_sleep ?\(|\bwaitfor delay\b"
+                 r"|\bbenchmark ?\( ?(?:0x[\da-f]{1,16}|[(~+\d][\d.()*+/e~ -]{0,40}) ?,"),  # a number or a sum
     "second command": (5, r"; ?(?:drop table|delete from|insert into|update \w{1,64} set)\b"),
     "union select": (3, r"(?<![a-z_])union(?: all| distinct)?[ (]{1,5}select\b"),
     "list of tables": (3, r"\b(?:information_schema|sqlite_master)\b"),
     "quote and comment": (3, r"(?<![=(:])['\"] ?(?:--|#)[ -]*[^ -]"),
-    "select columns": (2, r"\bselect\b ?(?:\*|null\b|[^,]{1,100},|.{1,200}? from\b)"),
+    "select columns": (2, r"\bselect\b ?(?:\*|null\b|[^,]{1,100},|.{1,200}?(?<![a-z_])from\b)"),
 }
 # Every alert needs one of these, so other values skip the slow part. % may hide any of them.
 MAY_BE_SQL = re.compile(r"[%=#;]|--|select|sleep|benchmark|waitfor", re.I)
@@ -38,14 +39,14 @@ MAY_BE_SQL = re.compile(r"[%=#;]|--|select|sleep|benchmark|waitfor", re.I)
 BODY_PATTERNS = PATTERNS | {
     "query cut off": (5, r"' ?(?:--|#)[ -]*(?:$|\")"),
     "quote and comment": (3, r"(?<![=(:])' ?(?:--|#)[ -]*[^ \"-]"),
-    "select columns": (2, r"\bselect\b ?(?:\*|null\b|[^,\"]{1,100},|[^\"]{1,200}? from\b)"),
+    "select columns": (2, r"\bselect\b ?(?:\*|null\b|[^,\"]{1,100},|[^\"]{1,200}?(?<![a-z_])from\b)"),
 }
 COMMENT = re.compile(r"/\*(?!!).*?(?:\*/|$)")
 COMMENT_MARKS = re.compile(r"/\*!(?:\d{5,6})?|/\*|\*/")  # MySQL runs the text inside /*!50000 ... */
 
 SECRET_NAMES = ("pass", "pw", "token", "secret", "key", "auth", "session")
 # May be part of a password: a word after a quote, a comment sign or "update", and long numbers.
-PRIVATE = re.compile(r"((?:['\"] ?(?:--|#)[ -]*|['\"]|\bupdate ))\w+|\d{2,}")
+PRIVATE = re.compile(r"((?:['\"] ?(?:--|#)[ -]*|['\"]|\bupdate ))\w+|\b0x\w+|\d{2,}")
 
 
 @dataclass
@@ -82,16 +83,20 @@ class SqlInjection:
             if conn:
                 self._track(key, conn)
                 collect(conn, event)
-                found, keep = check_requests(conn)
+                found, keep = check_requests(conn, event.time)
                 if not keep:
                     del self.open[key]
         if conn := self.open.get(key):
+            first_close = "F" in event.flags and conn.end is None
             if "F" in event.flags:
                 conn.end = event.seq
             # The close can overtake the last pieces: wait until all data before it is here.
-            if "R" in event.flags or conn.end is not None and not is_early(conn, conn.end):
-                del self.open[key]
-                found += check_unfinished(conn)
+            closed = "R" in event.flags or conn.end is not None and not is_early(conn, conn.end)
+            if closed or first_close:  # the missing piece may be lost, so check once without it
+                late = check_unfinished(conn)
+                if closed or late:
+                    del self.open[key]
+                found += late
         return [
             Alert(
                 event.time, "HIGH", "SQL_INJECTION", event.src, event.dst,
@@ -142,7 +147,7 @@ def append(conn, seq, piece):
     conn.next = (conn.next + len(new)) % WRAP
 
 
-def check_requests(conn) -> tuple[list[str], bool]:
+def check_requests(conn, now) -> tuple[list[str], bool]:
     """Check what has arrived. Return the evidence found, and whether to keep the connection."""
     found = []
     while True:
@@ -164,7 +169,8 @@ def check_requests(conn) -> tuple[list[str], bool]:
             # Too long to collect, but its end is known: jump there, so the next request is not missed.
             conn.data, conn.address_checked = b"", False
             conn.next = (conn.next + missing) % WRAP
-            join_waiting(conn)
+            if join_waiting(conn):
+                conn.gap_since = now
             continue
         found += check_body(conn.data[:end])
         conn.data, conn.address_checked = conn.data[end:], False
@@ -188,7 +194,7 @@ def request_end(data) -> int | None:
         return None if last < 0 else last + 5
     length = LENGTH.search(data, 0, start)
     # Nine digits are far over the limit already, and int() refuses thousands of them.
-    return start + int(length[1][:9] or 0) if length else start
+    return start + int(length[1][:9]) if length else start
 
 
 def check_address(data) -> list[str]:

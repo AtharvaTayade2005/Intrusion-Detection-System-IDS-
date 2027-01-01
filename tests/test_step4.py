@@ -221,7 +221,9 @@ ATTACKS = [
     "admin'--", "admin' #",
     # delay
     "1;select pg_sleep(5)", "1 and sleep(5)", "1 or benchmark(10,md5(1))", "1; waitfor delay '0:0:5'",
-    "1 or benchmark( 5000000 , md5(1))", "1 or benchmark(1e7,1)", "x') waitfor delay '0:0:5'",
+    "1 or benchmark( 5000000 , md5(1))", "1 or benchmark(1e7,1)",
+    "1 and benchmark(0xffffff,md5(1))", "1 and benchmark(5000*1000,md5(1))", "1 and benchmark((5000000),1)",
+    "1 and benchmark(1.5e7,1)", "1 and benchmark(1e+7,1)", "1 and benchmark(~0,1)", "x') waitfor delay '0:0:5'",
     # second command
     "1; DROP TABLE users", "1;delete from users", "1; insert into a values(1)", "1; update users set admin=1",
     # patterns that only reach 5 points together
@@ -229,6 +231,8 @@ ATTACKS = [
     "1 union select * from information_schema.tables", "1 union select name from sqlite_master",
     "x' -- information_schema", "x' -- sqlite_master", "1 union select *",
     "x' union select(password),2 from users", "x' union select`password`,2 from users", "x' union select'a',2",
+    "x' union select(password)from(users)", "x' union select`password`from users", "x' union(select(password)from(users))",
+    "x' union select 1from users",
     # hidden by comments
     "1 /*!50000union*/ /*x*/select 1,2", "1 or/**/1=1", "1 union select '/*', password from users", "1 or /*!1=1*/",
     "1 or /*!50000 1=1*/", "1 or /**/ 1=1", "1 union/*a\nb*/select 1,2", "admin'-- /*x",
@@ -242,6 +246,7 @@ NORMAL = [
     "'quoted' text", "the boys' -- and girls", "a door for 1=1", "1 or 1=10",
     "cpu benchmark (multi core)", "benchmark (2026 edition)", "selected, unused' -- option",
     '<a href="#top">Up</a> Please select a size from the list', "<a href='#top'>Up</a> Please select a size from the list",
+    "student union select wherefrom it came",
     "a { background: url('#top') } select one, two",
 ]
 
@@ -296,6 +301,7 @@ def test_three_times_encoded_is_a_known_miss():
     ("x' or 739201=739201", "or ...=..."),
     ("' or 'hunter2'='hunter2", "always-true test"),
     ("x;update hunter2 set", ";update ... set"),
+    ("1 or benchmark(0x739201, 1)", "benchmark(...,"),
     ("x'#hunter2 select a, b", "'#..."),
     ("x' -- hunter2 union select a, b", "union select"),
 ])
@@ -419,7 +425,7 @@ def test_many_small_values_are_skipped_quickly(monkeypatch):
 # --- a request that follows one longer than 8 KB ---
 
 @pytest.mark.parametrize("start", [1001, 2**32 - 20_000])
-@pytest.mark.parametrize("size", [8200, 9000, 100_000])
+@pytest.mark.parametrize("size", [8800, 9000, 100_000])
 def test_attack_after_an_oversized_request(size, start):
     data = post("a=" + "b" * size) + get("shoes") + get(ATTACK)
     assert len(run(*pieces(data, 1460, start))) == 1
@@ -449,6 +455,39 @@ def test_a_false_huge_length_does_not_keep_the_connection_after_the_close():
     for event in (seg(data), seg(seq=1000 + len(data), flags="FA")):
         rule.check(event)
     assert not rule.open
+
+
+# --- found by the second review ---
+
+def test_close_after_a_lost_packet_still_checks_what_arrived():
+    data = post("id=1 or 1=1&x=" + "a" * 3000)
+    close = seg(seq=1000 + len(data), flags="FA")
+    assert len(run(seg(data[:1400]), close)) == 1
+    assert len(run(seg(data[:1400]), close, close, seg(data[1400:], 2400))) == 1  # late, not lost: still one
+
+
+def test_an_early_close_is_checked_only_once(monkeypatch):
+    calls = []
+    check = sqli.check_unfinished
+    monkeypatch.setattr(sqli, "check_unfinished", lambda conn: calls.append(1) or check(conn))
+    data = post("a=" + "b" * 3000)
+    close = seg(seq=1000 + len(data), flags="FA")
+    run(seg(data[:1400]), *[close] * 50, *pieces(data[1400:1450], 1, 2400))
+    assert len(calls) == 1  # or a flood of tiny packets could repeat the slow check
+
+
+def test_a_new_gap_after_an_oversized_request_gets_its_own_5_seconds():
+    big, data = post("a=" + "b" * 8300), get(ATTACK)
+    after = 1000 + len(big)
+    events = [seg(big[:8000]), seg(data[:20], after, at=0.1), seg(data[30:], after + 30, at=0.1),
+              seg(big[8000:8250], 9000, at=4), seg(data[20:30], after + 20, at=5.5)]
+    assert len(run(*events)) == 1
+
+
+@pytest.mark.parametrize("first", ["", "x"])
+def test_a_useless_length_does_not_hide_the_real_one(first):
+    data = post("id=1+or+1=1").replace(b"Content-Length", f"Content-Length: {first}\r\nContent-Length".encode())
+    assert len(run(seg(data))) == 1
 
 
 # --- the whole pipeline ---

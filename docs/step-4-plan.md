@@ -2,7 +2,7 @@
 
 **Spec:** [design.md](design.md)
 
-Status: approved by Atharva on 2026-12-30. Tasks 1 to 3 are built, tested and independently reviewed, and the rule is switched on (results in the README). Task 4 is done: the code and the quiz answers were explained. The fixes made after the review have not had a second review.
+Status: approved by Atharva on 2026-12-30. Tasks 1 to 3 are built, tested and independently reviewed, and the rule is switched on (results in the README). Task 4 is done: the code and the quiz answers were explained. A second independent review of the fixes found 7 problems: 6 are fixed and 1 is a known limit.
 
 This is one phase with four tasks (see Build order). The rules in `CLAUDE.md` win over the Phase workflow below: after each task, explain the code and wait for Atharva's OK before the next one, and commit or push only when asked. Work in `D:\Coding\Dev\IDS` itself, not in a worktree: a new worktree has no `.venv`.
 
@@ -43,7 +43,7 @@ Event (TCP with data) -> collect the pieces of one request -> split into path an
    - Order the pieces by TCP sequence number, which restarts at 0 after 2^32. Data already seen is ignored, also when a piece only partly repeats it.
    - Pieces that arrive too early wait: at most 64 pieces and 8 KB per connection. If the gap is still open 5 seconds later (packet time), forget the entry and start again at the next piece that begins with a request word. Without this, one lost packet would hide the rest of the connection.
    - The headers end at the first empty line. The body length comes from `Content-Length`, with any spaces or tabs after the colon; a `chunked` body ends at `0\r\n\r\n`; otherwise there is no body.
-   - Check the address as soon as the request line is complete, so a request that never finishes cannot hide it. Check the body when it is complete, at 8 KB, or when the client closes the connection (RST, or FIN once all data before it has arrived). Each part is checked once.
+   - Check the address as soon as the request line is complete, so a request that never finishes cannot hide it. Check the body when it is complete, at 8 KB, or when the client closes the connection (RST, or FIN once all data before it has arrived). If a FIN comes while data is missing, check what is there once: with an attack in it, alert and forget the entry, otherwise wait. Each part is checked once.
    - Keep the entry after a request, because the next request can follow in the same connection or even in the same packet. Take finished requests out first; if one unfinished request then holds 8 KB, check what is there. If `Content-Length` says where it ends, skip to that sequence number and read the next request there; otherwise forget the entry. (Skipping added on 2026-12-31, approved by Atharva after the review.) Only the first 8 KB of any request is checked, also when it arrives in one large piece. An address longer than 8 KB is cut there and still checked.
 3. **Split.** Check the path, each URL value and each form value separately. Any other body, such as JSON, is checked as one text. Cookies and other headers are not checked. Split before decoding, so an encoded `&` does not cut a value in two.
 4. **Clean.** URL-decode at most twice (in values and bodies, `+` is a space the first time), make lower case, turn `/* ... */` into a space, turn every run of spaces, tabs and line breaks into one space. Keep `--` and `#`, which the score needs. MySQL runs the text inside `/*! ... */`, so there only the markers go, not the text. Score a second version in which all comment markers go but all text stays, and use the higher score: `'/*'` inside quotes is text, not a comment.
@@ -53,7 +53,7 @@ Event (TCP with data) -> collect the pieces of one request -> split into path an
 |---|---|---|
 | Always-true test: `or 1=1`, `or 'a'='a'`, `or ''='` (the last quote may be missing, as in `' or '1'='1`), and the same with `and`, `\|\|` or `&&` | 5 | Almost never typed by accident |
 | Quote, then a comment that ends the value: `admin'--`, `admin' #` | 5 | Skips the password check of a login |
-| Delay: `sleep(5)`, `benchmark(10,`, `pg_sleep(`, `waitfor delay` | 5 | Used when the page shows no result |
+| Delay: `sleep(5)`, `benchmark(10,` (also a hex number or a sum), `pg_sleep(`, `waitfor delay` | 5 | Used when the page shows no result |
 | Second command: `; drop table`, `; delete from`, `; insert into`, `; update x set` | 5 | Changes or destroys data |
 | `union select`, `union all select`, `union distinct select`, `union(select` | 3 | Also ordinary words: "union select committee" |
 | `information_schema`, `sqlite_master` | 3 | Reads the list of tables |
@@ -90,7 +90,7 @@ No new library and no database change.
 |---|---|---|
 | Many unfinished requests fill memory | At most 8 KB collected and 8 KB (64 pieces) waiting per connection, 2,000 connections at once (at most about 32 MB of data), quietest removed first | 100,000 fake connections; 5,000 early pieces in one connection |
 | A slow pattern freezes the sensor | Simple patterns, 8 KB limit, each part checked once | Hostile 8 KB strings (repeated `/* `, `union select `, `select a`, quotes, `%25`), each under 0.1 s (best of three runs) |
-| Passwords leak into `ids.db` | Only the text matched by the pattern with the most points is kept, at most 80 characters, and everything in it that can be part of a password is shown as `...`: words inside quotes or after a comment sign, numbers of two or more digits, and the table name after `update`. Only SQL words and at most a single digit or sign are left. When the name of a URL or form field also contains `pass`, `pw`, `token`, `secret`, `key`, `auth` or `session` (after decoding, upper or lower case), the evidence says `(hidden)` and shows only that word, not the full name | Attack typed into a password field, as a form, as JSON, as JSON sent with the form type, and as JSON inside a normal field; a password cut at an unencoded `&`; `or 739201=739201` and `;update hunter2 set` |
+| Passwords leak into `ids.db` | Only the text matched by the pattern with the most points is kept, at most 80 characters, and everything in it that can be part of a password is shown as `...`: words inside quotes or after a comment sign, numbers of two or more digits, hex numbers, and the table name after `update`. Only SQL words and at most a single digit or sign are left. When the name of a URL or form field also contains `pass`, `pw`, `token`, `secret`, `key`, `auth` or `session` (after decoding, upper or lower case), the evidence says `(hidden)` and shows only that word, not the full name | Attack typed into a password field, as a form, as JSON, as JSON sent with the form type, and as JSON inside a normal field; a password cut at an unencoded `&`; `or 739201=739201` and `;update hunter2 set` |
 | Control codes in the request change the terminal | Evidence and field names are escaped with `ascii()`; names are cut to 40 characters | Request with escape codes in the name and the value |
 | SQL in the request reaches our own database | Already covered: parameterised queries in `store.py` | Store a real attack string |
 | Attack split over packets | Pieces are joined before checking | Split (also into 1-byte pieces), swapped and repeated pieces; a lost packet, then an attack |
@@ -101,16 +101,17 @@ No new library and no database change.
 ## Known limits
 
 - HTTPS, HTTP/2 and HTTP/3 are not read, nor is traffic inside one computer (`localhost`).
-- Missed: attacks after the first 8 KB, in cookies or headers, encoded three times, compressed, split over several values, in field names, in JSON backslash codes (`\"`, `\n`, `\t`, `\u`), or in other SQL: `or true`, `or 2>1`, `order by 5--`, `' union select 1--`, `extractvalue(...)`, and second commands that are not in the table, such as `; exec` or `; drop database`. Also missed: the same test written differently (`or 1 like 1`, `or(1)=(1)`, `or -1=-1`, `or 'a b'='a b'`), `sleep(.5)`, and SQL cut by a `--` or `#` comment and a new line (`or-- x`, new line, `1=1`).
+- Missed: attacks after the first 8 KB, in cookies or headers, encoded three times, compressed, split over several values, in field names, in JSON backslash codes (`\"`, `\n`, `\t`, `\u`), or in other SQL: `or true`, `or 2>1`, `order by 5--`, `' union select 1--`, `extractvalue(...)`, and second commands that are not in the table, such as `; exec` or `; drop database`. Also missed: the same test written differently (`or 1 like 1`, `or(1)=(1)`, `or -1=-1`, `or 'a b'='a b'`), `sleep(.5)`, `benchmark(@a,1)`, and SQL cut by a `--` or `#` comment and a new line (`or-- x`, new line, `1=1`).
 - Missed: attacks by someone who sends the IDS misleading packets (forged closing packets, overlapping pieces with different content, IP fragments, or enough new connections to push a request that is split over packets out of memory).
 - Missed: attacks in `chunked` bodies that are split over chunks or placed after a `0` and an empty line. The field name can include the chunk size.
 - Missed: a comment that ends a value in multipart (file upload) or XML bodies.
 - Missed: other request words such as `PROPFIND`, a value without a name (`?1 or 1=1`), more than 64 pieces waiting out of order, and pieces sent out of order more than 5 seconds apart.
 - Missed: a request sent inside the opening packet (TCP Fast Open).
-- Checked late or never: a body with a false length, if the client keeps the connection open.
+- Checked late or never: a body with a false length, if the client keeps the connection open. Later requests in that connection are missed too, if the server ignores the false length.
 - Missed: requests with lost packets, and complete requests that wait behind a lost packet when the connection closes or the 5 seconds pass. Likely when the sensor is overloaded.
 - Missed: a request that starts in the middle of a packet, after a request longer than 8 KB whose end is not known (`chunked`, or headers alone over 8 KB).
 - Counted twice: an attack whose packet is sent again after the connection has closed.
+- Counted too few: when the closing packet overtakes other data and an attack is already found, the rest of that connection is not read. The alert is still raised.
 - Missed: requests after a `chunked` body that ends with extra headers (trailers).
 - Missed: a new connection that uses the same ports again, if the sensor saw neither the old close nor the new opening packet.
 - A flood of packets filled with tiny web requests costs several milliseconds per packet, so it can overload the sensor.

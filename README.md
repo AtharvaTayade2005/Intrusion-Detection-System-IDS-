@@ -104,7 +104,7 @@ Measured from 29 to 31 December 2026.
 
 | Check | Result |
 |---|---|
-| Automated tests | 273 passed |
+| Automated tests | 290 passed |
 | Port scan in the lab (200 ports) | Detected |
 | ARP spoofing in the lab | Detected |
 | ARP spoofing already running when the sensor starts | Detected only if the router's MAC is configured |
