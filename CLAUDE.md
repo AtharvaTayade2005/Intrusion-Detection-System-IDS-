@@ -10,7 +10,7 @@ Network intrusion detection system: signature rules plus anomaly detection, aler
 - Saved capture: `.\.venv\Scripts\python -m ids replay file.pcap`
 - Router's address for ARP spoofing: copy `config.example.toml` to `config.toml` (not in Git)
 - Stored alerts: `.\.venv\Scripts\python -m ids alerts --last 24h` (add `-v` to `run` or `replay` to print every event)
-- Lab attacks: `docker compose -f lab/compose.yaml exec attacker python attacks/portscan.py` (or `arp_spoof.py`, `flood.py`)
+- Lab attacks: `docker compose -f lab/compose.yaml exec attacker python attacks/portscan.py` (or `arp_spoof.py`, `sqli.py`, `flood.py`)
 - Lab: `docker compose -f lab/compose.yaml up -d --build`, then `logs -f sensor`, and `down` when finished
 
 ## Folder map
@@ -37,6 +37,9 @@ capture -> `parse()` -> `Event` -> each rule's `check()` -> `Alerts.add()` -> te
 | Typo in config switches protection off | Any unknown or wrong setting stops the start | `ids/config.py` | Yes |
 | Alert flood | Repeats merged for 60 s | `ids/alerts.py` | Yes |
 | SQL injection into our database | Parameterised queries | `ids/store.py` | Yes |
+| Passwords in web requests reach `ids.db` | Matched text only, masked; secret fields hidden | `ids/rules/sqli.py` | Yes |
+| Unfinished web requests fill memory | 8 KB + 8 KB waiting per connection, 2,000 connections | `ids/rules/sqli.py` | Yes |
+| Slow pattern freezes sensor | Limited patterns, 8 KB per request; harmless values skipped | `ids/rules/sqli.py` | Yes, per request; a flood of tiny requests can still overload it |
 | Full disk or faulty rule stops sensor | Error caught, alert printed first | `ids/alerts.py`, `ids/__main__.py` | Yes |
 
 ## Decisions

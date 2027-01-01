@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1240" viewBox="0 0 800 1240" role="img">
+<title>IDS from step 3 to now: two rules reading the same Event</title>
+<desc>Each packet becomes an Event. The step 3 ARP spoofing rule works today: it finds who owned an IP, compares the MAC, and raises ARP_SPOOF or ARP_MANY_IPS. The step 4 SQL injection rule also works today: it joins the pieces of a web request, cleans the text, scores it, hides private text and raises SQL_INJECTION. Alerts are merged, printed and saved.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+<style>
+text{font-family:"Segoe UI",sans-serif;fill:#222;font-size:13px}
+.h{font-size:20px;font-weight:600}.f{font-weight:600;font-size:15px}.s{font-size:12px;fill:#444}
+.k{font-size:12px;font-weight:600}.m{text-anchor:middle}
+rect{stroke-width:1.2}.par{fill:#EEEDFE;stroke:#534AB7}.rul{fill:#FDF1DC;stroke:#8A5A00}
+.alr{fill:#FBE9EA;stroke:#A32D35}.n{fill:#F3F3F3;stroke:#5E5E5E}
+.on{fill:none;stroke:#8A5A00}
+.l{fill:none;stroke:#555;stroke-width:1.5;marker-end:url(#a)}.r{fill:#A32D35}
+</style>
+<rect width="800" height="1240" fill="#fff"/>
+<text class="h" x="30" y="36">IDS from step 3 to now: two rules, one Event</text>
+<text class="s" x="30" y="58">Follow the arrows down. Both rules are switched on.</text>
+<rect class="n" x="30" y="74" width="14" height="14"/><text class="s" x="51" y="86">data, output</text>
+<rect class="par" x="150" y="74" width="14" height="14"/><text class="s" x="171" y="86">capture and parse</text>
+<rect class="rul" x="300" y="74" width="14" height="14"/><text class="s" x="321" y="86">rules</text>
+<rect class="alr" x="380" y="74" width="14" height="14"/><text class="s" x="401" y="86">alerts and storage</text>
+
+<rect class="par" x="150" y="110" width="500" height="56" rx="6"/><text class="f m" x="400" y="133">ids/capture.py, then ids/parse.py</text><text class="s m" x="400" y="153">read one packet and pick out the useful facts</text>
+<path class="l" d="M400 166V200"/><text class="s" x="410" y="187">creates</text>
+<rect class="n" x="150" y="202" width="500" height="56" rx="6"/><text class="f m" x="400" y="225">Event</text><text class="s m" x="400" y="245">new in step 4: seq, the place of this data in its connection</text>
+<path class="l" d="M210 258V310"/><path class="l" d="M590 258V310"/>
+<text class="s" x="220" y="290">every Event</text><text class="s" x="600" y="290">every Event</text>
+
+<rect class="on" x="30" y="312" width="360" height="622" rx="8"/><text class="f" x="50" y="337">STEP 3: ARP spoofing</text><text class="s" x="50" y="356">ids/rules/arp_spoof.py: switched on, on GitHub</text>
+<rect class="on" x="410" y="312" width="360" height="622" rx="8"/><text class="f" x="430" y="337">STEP 4: SQL injection</text><text class="s" x="430" y="356">ids/rules/sqli.py: switched on, tested in the lab</text>
+
+<rect class="rul" x="50" y="386" width="320" height="56" rx="6"/><text class="f m" x="210" y="409">check()</text><text class="s m" x="210" y="429">reads ARP only; skips everything else</text>
+<path class="l" d="M210 442V494"/><text class="s" x="220" y="472">“this IP is at my MAC”</text>
+<rect class="rul" x="50" y="496" width="320" height="94" rx="6"/><text class="f m" x="210" y="519">_owner()</text><text class="s m" x="210" y="539">Who owned this IP before?</text><text class="s m" x="210" y="558"><tspan class="k">router:</tspan> the MAC you set in config.toml</text><text class="s m" x="210" y="576"><tspan class="k">others:</tspan> the first MAC seen using it</text>
+<path class="l" d="M125 590V650"/><path class="l" d="M295 590V650"/><text class="s m" x="210" y="624">two checks</text>
+<rect class="rul" x="50" y="652" width="150" height="84" rx="6"/><text class="s m" x="125" y="676">a different MAC</text><text class="s m" x="125" y="693">claims the IP</text><text class="k m r" x="125" y="720">ARP_SPOOF</text>
+<rect class="rul" x="220" y="652" width="150" height="84" rx="6"/><text class="s m" x="295" y="676">one MAC claims</text><text class="s m" x="295" y="693">3 IPs in 60 s</text><text class="k m r" x="295" y="720">ARP_MANY_IPS</text>
+<path class="l" d="M125 736V816"/><path class="l" d="M295 736V816"/>
+<rect class="rul" x="50" y="818" width="320" height="76" rx="6"/><text class="f m" x="210" y="841">_severity()</text><text class="s m" x="210" y="861"><tspan class="k r">CRITICAL</tspan> if a fake device claims the router’s IP</text><text class="s m" x="210" y="879"><tspan class="k r">HIGH</tspan> for any other address</text>
+
+<text class="k" x="430" y="379">TASK 1: put the request together</text>
+<rect class="rul" x="430" y="386" width="320" height="56" rx="6"/><text class="f m" x="590" y="409">check()</text><text class="s m" x="590" y="429">reads TCP only; follows each connection</text>
+<path class="l" d="M590 442V466"/>
+<rect class="rul" x="430" y="468" width="320" height="56" rx="6"/><text class="f m" x="590" y="491">collect()</text><text class="s m" x="590" y="511">joins the pieces in order, using seq</text>
+<path class="l" d="M590 524V548"/>
+<rect class="rul" x="430" y="550" width="320" height="56" rx="6"/><text class="f m" x="590" y="573">check_requests()</text><text class="s m" x="590" y="593">checks the address, then the body (8 KB at most)</text>
+<path class="l" d="M590 606V650"/>
+<text class="k" x="430" y="643">TASK 2: judge the text</text>
+<rect class="rul" x="430" y="652" width="320" height="56" rx="6"/><text class="f m" x="590" y="675">clean()</text><text class="s m" x="590" y="695">removes encoding, capitals and comments</text>
+<path class="l" d="M590 708V732"/>
+<rect class="rul" x="430" y="734" width="320" height="56" rx="6"/><text class="f m" x="590" y="757">score()</text><text class="s m" x="590" y="777">adds points for each SQL pattern; under 5, no alert</text>
+<path class="l" d="M590 790V816"/><text class="s" x="600" y="808">5 or more</text>
+<rect class="rul" x="430" y="818" width="320" height="76" rx="6"/><text class="f m" x="590" y="841">mask()</text><text class="s m" x="590" y="861">hides words after quotes and long numbers</text><text class="s m" x="590" y="879"><tspan class="k r">SQL_INJECTION</tspan>, always HIGH</text>
+
+<path class="l" d="M210 894V982"/><text class="s" x="220" y="962">Alert</text>
+<path class="l" d="M590 894V982"/><text class="s" x="600" y="962">Alert</text>
+<rect class="alr" x="150" y="984" width="500" height="60" rx="6"/><text class="f m" x="400" y="1008">ids/alerts.py</text><text class="s m" x="400" y="1029">merges repeats of the same alert for 60 seconds</text>
+<path class="l" d="M250 1044V1096"/><text class="s" x="260" y="1075">1 print first</text>
+<path class="l" d="M550 1044V1096"/><text class="s" x="560" y="1075">2 then save</text>
+<rect class="n" x="150" y="1098" width="200" height="56" rx="6"/><text class="f m" x="250" y="1121">Terminal</text><text class="s m" x="250" y="1141">who, what, when, why</text>
+<rect class="alr" x="450" y="1098" width="200" height="56" rx="6"/><text class="f m" x="550" y="1121">ids/store.py</text><text class="s m" x="550" y="1141">saves to ids.db (SQLite)</text>
+<text class="s" x="30" y="1196">Port scan detection (step 2) also reads every Event; it is left out here to keep the picture simple.</text>
+<text class="s" x="30" y="1214">The rules are listed in ids/__main__.py. Next: DNS tunnelling (step 5).</text>
+</svg>

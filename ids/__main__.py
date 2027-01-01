@@ -15,6 +15,7 @@ from ids.alerts import Alert, Alerts
 from ids.parse import parse
 from ids.rules.arp_spoof import ArpSpoof
 from ids.rules.portscan import PortScan
+from ids.rules.sqli import SqlInjection
 from ids.store import Store
 
 
@@ -69,7 +70,7 @@ def watch(args, alerts):
     if args.command == "run" and not gateway_mac:
         print("note: no gateway MAC in config.toml, so ARP spoofing that is already running"
               " will not be noticed", file=sys.stderr)
-    rules = [PortScan(), ArpSpoof(gateway_ip, gateway_mac)]
+    rules = [PortScan(), ArpSpoof(gateway_ip, gateway_mac), SqlInjection()]
 
     def handle(packet):
         counts["packets"] += 1

@@ -1,6 +1,6 @@
 # IDS design: detection engine with terminal alerts
 
-Status: approved. Steps 1 to 3 of 8 done (lab, capture, parse, replay; port scan rule, alerts, storage; ARP spoofing rule).
+Status: approved. Steps 1 to 4 of 8 done (lab, capture, parse, replay; port scan rule, alerts, storage; ARP spoofing rule; SQL injection rule, see [step-4-plan.md](step-4-plan.md)).
 
 ## Goal
 
@@ -39,7 +39,7 @@ ids/parse.py          packet -> Event (time, src, dst, ports, flags, size, DNS, 
 ids/rules/            portscan.py  arp_spoof.py  sqli.py  dns_tunnel.py
 ids/config.py         reads and checks config.toml
 ids/anomaly.py        features, baseline, Isolation Forest
-ids/alerts.py         merge repeats, mask, print
+ids/alerts.py         merge repeats, print (masking happens in the rule)
 ids/store.py          SQLite
 config.toml           not in Git, copy config.example.toml: gateway IP and MAC, DNS allowlist (from step 3; scan limits are constants in the rule)
 lab/                  Docker Compose file, attack scripts
@@ -73,7 +73,7 @@ Thresholds are starting values, to be tuned on measured results.
 |---|---|---|---|
 | Port scan | Tries many ports to find open services | One source sends SYNs to 20+ ports on one host, or one port on 20+ hosts, in 10 s | Scans slower than 20 ports in 10 s, scans split over many sources, UDP and FIN/NULL/Xmas scans |
 | ARP spoofing | Attacker claims the gateway's IP so traffic passes through them | An IP's MAC changes, or a MAC claims 3 IPs in 60 s; critical if it is the gateway | Attack already running at start, unless the gateway MAC is set in config; attacks on other devices that do not reach the sensor. An IP reused by a new device gives one false alarm |
-| SQL injection | SQL typed into a web input reaches the database | Join the HTTP request, URL-decode at most twice, remove SQL comments, score patterns (`UNION SELECT`, `OR 1=1`, `SLEEP(`, stacked queries) | HTTPS; unusual encodings |
+| SQL injection | SQL typed into a web input reaches the database | Join the HTTP request, URL-decode at most twice, remove SQL comments, score patterns (`UNION SELECT`, `OR 1=1`, `SLEEP(`, stacked queries) | HTTPS; cookies and headers; after the first 8 KB; encoded three times; other spellings such as `or true` (full list in [step-4-plan.md](step-4-plan.md)) |
 | DNS tunnelling | Data hidden in subdomain names | Per source and domain in 60 s: many unique subdomains, long labels, high entropy; needs two of three | DNS over HTTPS; slow tunnels |
 
 ### Anomaly detection

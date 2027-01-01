@@ -25,6 +25,7 @@ class Event:
     flags: str = ""
     dns_queries: tuple[str, ...] = ()
     arp_reply: bool = False
+    seq: int = 0  # TCP sequence number: where this data belongs in the stream
     payload: bytes = b""
 
     def __str__(self):
@@ -69,7 +70,7 @@ def parse(packet) -> Event | None:
         has_data = not isinstance(tcp.payload, (NoPayload, Padding))
         return Event(
             **base, protocol="TCP", src_port=tcp.sport, dst_port=tcp.dport,
-            flags=str(tcp.flags), dns_queries=_dns_queries(packet),
+            flags=str(tcp.flags), seq=tcp.seq, dns_queries=_dns_queries(packet),
             payload=tcp.payload.original if has_data else b"",
         )
     if udp := packet.getlayer(UDP):
