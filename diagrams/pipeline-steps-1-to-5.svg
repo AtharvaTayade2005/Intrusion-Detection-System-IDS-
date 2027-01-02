@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1260" viewBox="0 0 800 1260" role="img">
+<title>The whole IDS so far: steps 1 to 5</title>
+<desc>Live traffic or a saved capture goes through capture and parse and becomes an Event. Four rules read every Event: port scan, ARP spoofing, SQL injection and DNS tunnelling. Alerts are merged, printed and saved. Missed packets raise SENSOR_OVERLOAD directly. Steps 1 to 5 of 8 are built.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+<style>
+text{font-family:"Segoe UI",sans-serif;fill:#222;font-size:13px}
+.h{font-size:20px;font-weight:600}.f{font-weight:600;font-size:15px}.s{font-size:12px;fill:#444}
+.k{font-size:12px;font-weight:600}.m{text-anchor:middle}
+rect{stroke-width:1.2}.par{fill:#EEEDFE;stroke:#534AB7}.rul{fill:#FDF1DC;stroke:#8A5A00}
+.alr{fill:#FBE9EA;stroke:#A32D35}.n{fill:#F3F3F3;stroke:#5E5E5E}
+.on{fill:none;stroke:#8A5A00}
+.l{fill:none;stroke:#555;stroke-width:1.5;marker-end:url(#a)}.r{fill:#A32D35}
+.don{fill:#E4F3E8;stroke:#2F7A45}.g{fill:#2F7A45}
+</style>
+<rect width="800" height="1260" fill="#fff"/>
+<text class="h" x="30" y="36">The whole IDS so far: steps 1 to 5</text>
+<text class="s" x="30" y="58">Follow the arrows down. All four rules are switched on. The IDS only alerts; it never blocks.</text>
+<rect class="n" x="30" y="74" width="14" height="14"/>
+<text class="s" x="51" y="86">data, output</text>
+<rect class="par" x="150" y="74" width="14" height="14"/>
+<text class="s" x="171" y="86">capture and parse</text>
+<rect class="rul" x="300" y="74" width="14" height="14"/>
+<text class="s" x="321" y="86">rules</text>
+<rect class="alr" x="380" y="74" width="14" height="14"/>
+<text class="s" x="401" y="86">alerts and storage</text>
+<rect class="don" x="530" y="74" width="14" height="14"/>
+<text class="s" x="551" y="86">settings you write</text>
+<rect class="n" x="110" y="112" width="240" height="58" rx="6"/>
+<text class="f m" x="230.0" y="135">Live traffic</text>
+<text class="s m" x="230.0" y="156">ids run: Wi-Fi or the Docker lab</text>
+<rect class="n" x="400" y="112" width="240" height="58" rx="6"/>
+<text class="f m" x="520.0" y="135">Saved capture</text>
+<text class="s m" x="520.0" y="156">ids replay file.pcap</text>
+<path class="l" d="M230 170V204"/>
+<path class="l" d="M520 170V204"/>
+<text class="k" x="30" y="201">STEP 1</text>
+<rect class="par" x="110" y="206" width="530" height="58" rx="6"/>
+<text class="f m" x="375.0" y="229">ids/capture.py</text>
+<text class="s m" x="375.0" y="250">reads the packets one by one</text>
+<path class="l" d="M375 264V298"/>
+<text class="s" x="385" y="285">raw packet</text>
+<rect class="par" x="110" y="300" width="530" height="58" rx="6"/>
+<text class="f m" x="375.0" y="323">ids/parse.py</text>
+<text class="s m" x="375.0" y="344">picks out the useful facts; broken packets are counted, never crash it</text>
+<path class="l" d="M375 358V392"/>
+<text class="s" x="385" y="379">creates</text>
+<rect class="n" x="110" y="394" width="530" height="58" rx="6"/>
+<text class="f m" x="375.0" y="417">Event</text>
+<text class="s m" x="375.0" y="438">time, who, to whom, ports, flags, DNS names, ARP details, data</text>
+<path class="l" d="M375 452V488"/>
+<text class="s" x="385" y="474">every Event goes to every rule</text>
+<rect class="on" x="30" y="490" width="690" height="390" rx="8"/>
+<rect class="rul" x="45" y="505" width="320" height="172" rx="6"/>
+<text class="f" x="61" y="529">STEP 2: port scan</text>
+<text class="s" x="61" y="549">ids/rules/portscan.py</text>
+<text class="s" x="61" y="577">One device tries 20 ports on one machine,</text>
+<text class="s" x="61" y="595">or one port on 20 machines, in 10 s.</text>
+<text class="k r" x="61" y="627">PORT_SCAN, HOST_SWEEP</text>
+<text class="s" x="61" y="655">Like a thief trying every door.</text>
+<rect class="rul" x="385" y="505" width="320" height="172" rx="6"/>
+<text class="f" x="401" y="529">STEP 3: ARP spoofing</text>
+<text class="s" x="401" y="549">ids/rules/arp_spoof.py</text>
+<text class="s" x="401" y="577">A second device claims an IP address,</text>
+<text class="s" x="401" y="595">or one device claims 3 addresses in 60 s.</text>
+<text class="k r" x="401" y="627">ARP_SPOOF, ARP_MANY_IPS</text>
+<text class="s" x="401" y="655">Like a fake postman taking your letters.</text>
+<rect class="rul" x="45" y="693" width="320" height="172" rx="6"/>
+<text class="f" x="61" y="717">STEP 4: SQL injection</text>
+<text class="s" x="61" y="737">ids/rules/sqli.py</text>
+<text class="s" x="61" y="765">Joins the web request, cleans the text and</text>
+<text class="s" x="61" y="783">gives points for SQL. 5 points: alert.</text>
+<text class="k r" x="61" y="815">SQL_INJECTION</text>
+<text class="s" x="61" y="843">Like an order hidden inside a form.</text>
+<rect class="rul" x="385" y="693" width="320" height="172" rx="6"/>
+<text class="f" x="401" y="717">STEP 5: DNS tunnelling</text>
+<text class="s" x="401" y="737">ids/rules/dns_tunnel.py</text>
+<text class="s" x="401" y="765">10 or more names under one domain in 60 s,</text>
+<text class="s" x="401" y="783">with two of: many, long, random.</text>
+<text class="k r" x="401" y="815">DNS_TUNNEL</text>
+<text class="s" x="401" y="843">Like secrets written inside questions.</text>
+<path class="l" d="M640 235H752V945H642"/>
+<text class="k r" transform="translate(768 690) rotate(-90)">SENSOR_OVERLOAD: packets were missed (live only)</text>
+<path class="l" d="M375 880V914"/>
+<text class="s" x="385" y="901">Alert</text>
+<rect class="alr" x="110" y="916" width="530" height="58" rx="6"/>
+<text class="f m" x="375.0" y="939">ids/alerts.py</text>
+<text class="s m" x="375.0" y="960">merges repeats of the same alert for 60 seconds</text>
+<path class="l" d="M230 974V1008"/>
+<text class="s" x="240" y="995">1 print first</text>
+<path class="l" d="M520 974V1008"/>
+<text class="s" x="530" y="995">2 then save</text>
+<rect class="n" x="110" y="1010" width="240" height="58" rx="6"/>
+<text class="f m" x="230.0" y="1033">Terminal</text>
+<text class="s m" x="230.0" y="1054">who, what, when, why</text>
+<rect class="alr" x="400" y="1010" width="240" height="58" rx="6"/>
+<text class="f m" x="520.0" y="1033">ids/store.py</text>
+<text class="s m" x="520.0" y="1054">saves to ids.db (SQLite), 30 days</text>
+<rect class="don" x="30" y="1086" width="690" height="44" rx="6"/>
+<text class="k" x="46" y="1104">config.toml, checked by ids/config.py:</text>
+<text class="s" x="46" y="1121">gives the router’s address to the ARP rule and your trusted domains to the DNS rule. Any mistake stops the start.</text>
+<text class="k" x="30" y="1164">Progress</text>
+<rect class="don" x="30" y="1174" width="81" height="42" rx="6"/>
+<text class="k m" x="70.5" y="1192">1</text>
+<text class="s m" x="70.5" y="1208">Lab</text>
+<rect class="don" x="117" y="1174" width="81" height="42" rx="6"/>
+<text class="k m" x="157.5" y="1192">2</text>
+<text class="s m" x="157.5" y="1208">Port scan</text>
+<rect class="don" x="204" y="1174" width="81" height="42" rx="6"/>
+<text class="k m" x="244.5" y="1192">3</text>
+<text class="s m" x="244.5" y="1208">ARP</text>
+<rect class="don" x="291" y="1174" width="81" height="42" rx="6"/>
+<text class="k m" x="331.5" y="1192">4</text>
+<text class="s m" x="331.5" y="1208">SQL</text>
+<rect class="don" x="378" y="1174" width="81" height="42" rx="6"/>
+<text class="k m" x="418.5" y="1192">5</text>
+<text class="s m" x="418.5" y="1208">DNS</text>
+<rect class="n" x="465" y="1174" width="81" height="42" rx="6"/>
+<text class="k m" x="505.5" y="1192">6</text>
+<text class="s m" x="505.5" y="1208">Baseline</text>
+<rect class="n" x="552" y="1174" width="81" height="42" rx="6"/>
+<text class="k m" x="592.5" y="1192">7</text>
+<text class="s m" x="592.5" y="1208">ML</text>
+<rect class="n" x="639" y="1174" width="81" height="42" rx="6"/>
+<text class="k m" x="679.5" y="1192">8</text>
+<text class="s m" x="679.5" y="1208">Tuning</text>
+<text class="s" x="30" y="1238">Green = built and tested, grey = planned.</text>
+</svg>
