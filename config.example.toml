@@ -3,3 +3,8 @@
 [gateway]
 ip = "192.0.2.1"
 mac = "02:00:00:00:00:01"
+
+# Domains the DNS tunnelling rule must not check, for example ["example.com"].
+# Add one only after a false alarm: an attacker who uses a trusted domain is not seen.
+[dns]
+safe_domains = []

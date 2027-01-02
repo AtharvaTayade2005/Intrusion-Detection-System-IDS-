@@ -2,14 +2,14 @@
 
 A network IDS in Python. It watches live traffic or reads a saved capture, detects known attacks, and prints alerts that say who, what, when and why. It only alerts; it never blocks traffic.
 
-**Status: work in progress, 4 of 8 steps done.** The plan is in [docs/design.md](docs/design.md).
+**Status: work in progress, 5 of 8 steps done.** The plan is in [docs/design.md](docs/design.md).
 
 | Detection | State |
 |---|---|
 | Port scan and host sweep | Working |
 | ARP spoofing | Working |
 | SQL injection over HTTP | Working |
-| DNS tunnelling | Planned |
+| DNS tunnelling | Working |
 | Anomaly detection (statistical baseline, then Isolation Forest) | Planned |
 
 ## What an alert looks like
@@ -26,6 +26,9 @@ Real output from the Docker lab, listed with `ids alerts`:
 [HIGH] 31 Dec 17:21:09 SQL_INJECTION  172.18.0.2 -> 172.18.0.3
   why: SQL found in a web request to port 80
   evidence: value 'q', always-true test: 'or 1=1' | repeated x8
+[HIGH] 01 Jan 07:08:12 DNS_TUNNEL  172.19.0.2 -> evil.example
+  why: 10 different names under one domain within 60 s
+  evidence: long and random names, average length 48, entropy 4.4 | repeated x4
 ```
 
 ## How it works
@@ -41,6 +44,7 @@ live interface or pcap -> parse -> Event -> rules -> merge repeats -> terminal +
 | `ARP_SPOOF` | A device claims an IP address that belongs to another MAC address |
 | `ARP_MANY_IPS` | One device claims 3 IP addresses within 60 s |
 | `SQL_INJECTION` | An unencrypted web request, on any TCP port, contains SQL patterns worth 5 points or more |
+| `DNS_TUNNEL` | One device asks for at least 10 different names under one domain within 60 s, with two of three signs: many (30), long or random-looking names |
 | `SENSOR_OVERLOAD` | The sensor missed packets, so an attack may be hidden |
 
 The ARP alerts are `CRITICAL` when they involve the router address set in `config.toml`. Repeats of an alert are merged for 60 seconds.
@@ -93,6 +97,7 @@ docker compose -f lab/compose.yaml up -d --build
 docker compose -f lab/compose.yaml exec attacker python attacks/portscan.py
 docker compose -f lab/compose.yaml exec attacker python attacks/arp_spoof.py
 docker compose -f lab/compose.yaml exec attacker python attacks/sqli.py
+docker compose -f lab/compose.yaml exec attacker python attacks/dns_tunnel.py
 docker compose -f lab/compose.yaml exec attacker python attacks/flood.py
 docker compose -f lab/compose.yaml logs sensor
 docker compose -f lab/compose.yaml down
@@ -100,19 +105,22 @@ docker compose -f lab/compose.yaml down
 
 ## Results so far
 
-Measured from 29 to 31 December 2026.
+Measured from 29 December 2026 to 1 January 2027.
 
 | Check | Result |
 |---|---|
-| Automated tests | 290 passed |
+| Automated tests | 393 passed |
 | Port scan in the lab (200 ports) | Detected |
 | ARP spoofing in the lab | Detected |
 | ARP spoofing already running when the sensor starts | Detected only if the router's MAC is configured |
 | SQL injection in the lab (5 normal, then 8 hostile requests) | All 8 counted, none of the 5 normal ones |
+| DNS tunnelling in the lab (42 normal, then 40 hidden-data questions) | All 40 counted, none of the 42 normal ones |
 | Flood of 50,000 SYN packets in the lab | `SENSOR_OVERLOAD` raised, but about 95% of packets were missed |
 | Own Wi-Fi, two runs of about 40 s each (3,564 packets), before the SQL rule | 0 alerts |
 | Own Wi-Fi, 45 s with the SQL rule (17,467 packets, including 4 normal searches over plain HTTP), before the review fixes | 0 alerts |
 | The same again after the fixes (3,806 packets) | 0 alerts |
+| A larger managed Wi-Fi network, 2 minutes with all rules (28,623 packets, 244 DNS questions) | 0 `DNS_TUNNEL`, 0 `SQL_INJECTION`, but 5 `ARP_SPOOF` alerts, probably false (see Known limits). Run before the DNS review fixes |
+| Speed of `replay` with the DNS rule, 3,000 DNS questions only | About 6% slower (median of 12 back-to-back pairs), before the review fixes; the rule now takes about 11 instead of 9 microseconds per question |
 | Speed of `replay` with the SQL rule, 5,000 packets of web requests only | About 21% slower (median of 10 back-to-back pairs, laptop on battery) |
 
 The Wi-Fi sample is far too small to give a false alarm rate. `HOST_SWEEP` and `ARP_MANY_IPS` have been tested only with generated events, not with a real attack.
@@ -129,6 +137,8 @@ An IDS reads data written by attackers, so it is a target too.
 | A flood of alerts hides the real one | Repeats are merged and counted |
 | SQL in packet data reaches the alert database | Parameterised queries only |
 | Passwords in web requests end up in the alert database | Only the matched text is kept; words in quotes and long numbers become `...`, and values of secret fields are hidden |
+| Data hidden in DNS names ends up in the alert database | Only the domain and numbers are kept |
+| A mistake in the trusted domain list switches detection off | Any wrong entry, or a known shared ending such as `com` or `co.in`, stops the start |
 | Many unfinished web requests fill memory | At most 8 KB collected and 8 KB waiting per connection, 2,000 connections |
 | The sensor is taken over | In the lab: non-root, only the `NET_RAW` capability, read-only disk |
 
@@ -137,9 +147,11 @@ An IDS reads data written by attackers, so it is a target too.
 - Scans slower than 20 ports in 10 seconds, scans split over many sources, and UDP, FIN, NULL and Xmas scans are missed.
 - The first MAC address seen for an IP is trusted, unless it is the router's and set in `config.toml`.
 - An IP address reused by a new device within 10 minutes gives a false `ARP_SPOOF` alert.
+- On managed networks, several access points can use the same IP address, which gives false `ARP_SPOOF` alerts. This is the likely cause of the 5 alerts above; it is not proven.
 - An attacker who copies the owner's MAC address is not noticed.
 - SQL injection is found only in unencrypted HTTP/1 requests, not in HTTPS, cookies, headers or after the first 8 KB. Some spellings are missed, such as `or true`; the full list is in [docs/step-4-plan.md](docs/step-4-plan.md).
 - `SQL_INJECTION` means someone tried, not that the database was broken into. Pages where people discuss SQL can give false alarms.
+- DNS tunnelling is missed over HTTPS or TLS (many browsers use it), when it is slow, when it is spread over many domains, or when it is mixed with many short decoy names. Services and cloud machines with long random names can give false alarms; add them to `safe_domains` in `config.toml`. The full list is in [docs/step-5-plan.md](docs/step-5-plan.md).
 - The sensor sees only traffic that reaches its own network interface.
 - Source addresses can be forged, so an alert is a lead, not proof.
 - Packets filled with many tiny web requests are slow to check, so a flood of them can overload the sensor.

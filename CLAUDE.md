@@ -8,9 +8,9 @@ Network intrusion detection system: signature rules plus anomaly detection, aler
 - Tests: `.\.venv\Scripts\python -m pytest -q`
 - Live: `.\.venv\Scripts\python -m ids run --iface "Wi-Fi" --seconds 15`
 - Saved capture: `.\.venv\Scripts\python -m ids replay file.pcap`
-- Router's address for ARP spoofing: copy `config.example.toml` to `config.toml` (not in Git)
+- Router's address for ARP spoofing, and trusted DNS domains: copy `config.example.toml` to `config.toml` (not in Git)
 - Stored alerts: `.\.venv\Scripts\python -m ids alerts --last 24h` (add `-v` to `run` or `replay` to print every event)
-- Lab attacks: `docker compose -f lab/compose.yaml exec attacker python attacks/portscan.py` (or `arp_spoof.py`, `sqli.py`, `flood.py`)
+- Lab attacks: `docker compose -f lab/compose.yaml exec attacker python attacks/portscan.py` (or `arp_spoof.py`, `sqli.py`, `dns_tunnel.py`, `flood.py`)
 - Lab: `docker compose -f lab/compose.yaml up -d --build`, then `logs -f sensor`, and `down` when finished
 
 ## Folder map
@@ -38,6 +38,10 @@ capture -> `parse()` -> `Event` -> each rule's `check()` -> `Alerts.add()` -> te
 | Alert flood | Repeats merged for 60 s | `ids/alerts.py` | Yes |
 | SQL injection into our database | Parameterised queries | `ids/store.py` | Yes |
 | Passwords in web requests reach `ids.db` | Matched text only, masked; secret fields hidden | `ids/rules/sqli.py` | Yes |
+| Data hidden in DNS names reaches `ids.db` | Domain and numbers only | `ids/rules/dns_tunnel.py` | Yes |
+| Fake domains fill memory | 2,000 device and domain pairs, 30 names each | `ids/rules/dns_tunnel.py` | Yes |
+| Short decoy names hide a DNS tunnel | Long names are also judged alone; three or more decoys per name still hide it | `ids/rules/dns_tunnel.py` | Yes |
+| Trusted list too wide | Known shared endings such as `com` or `co.in` stop the start (short list) | `ids/config.py` | Yes |
 | Unfinished web requests fill memory | 8 KB + 8 KB waiting per connection, 2,000 connections | `ids/rules/sqli.py` | Yes |
 | Slow pattern freezes sensor | Limited patterns, 8 KB per request; harmless values skipped | `ids/rules/sqli.py` | Yes, per request; a flood of tiny requests can still overload it |
 | Full disk or faulty rule stops sensor | Error caught, alert printed first | `ids/alerts.py`, `ids/__main__.py` | Yes |

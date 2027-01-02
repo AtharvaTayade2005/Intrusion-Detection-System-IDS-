@@ -14,6 +14,7 @@ from ids import capture, config
 from ids.alerts import Alert, Alerts
 from ids.parse import parse
 from ids.rules.arp_spoof import ArpSpoof
+from ids.rules.dns_tunnel import DnsTunnel
 from ids.rules.portscan import PortScan
 from ids.rules.sqli import SqlInjection
 from ids.store import Store
@@ -67,10 +68,11 @@ def watch(args, alerts):
     counts = Counter()
     path = args.config or ("config.toml" if Path("config.toml").exists() else None)
     gateway_ip, gateway_mac = config.gateway(path) if path else (None, None)
+    safe_domains = config.safe_domains(path) if path else ()
     if args.command == "run" and not gateway_mac:
         print("note: no gateway MAC in config.toml, so ARP spoofing that is already running"
               " will not be noticed", file=sys.stderr)
-    rules = [PortScan(), ArpSpoof(gateway_ip, gateway_mac), SqlInjection()]
+    rules = [PortScan(), ArpSpoof(gateway_ip, gateway_mac), SqlInjection(), DnsTunnel(safe_domains)]
 
     def handle(packet):
         counts["packets"] += 1
